@@ -277,3 +277,33 @@ textarea {
     display: flex;
     gap: 8px;
 }
+/* ---- Añadidos: mensajes y formularios en línea ---- */
+.exito {
+    background-color: #e6f6ea;
+    color: #1e6b34;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 15px;
+}
+
+form.form-inline {
+    display: inline;
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0 20px;
+}
+
+.form-card form {
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    margin: 0;
+}

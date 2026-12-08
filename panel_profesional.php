@@ -1,13 +1,7 @@
 <?php
-
-session_start();
-
-if (!isset($_SESSION['id_usuario']) || $_SESSION['rol'] != "profesional") {
-    header("Location: iniciar_sesion.php");
-    exit();
-}
-
-include("conexion.php");
+require_once __DIR__ . '/includes/seguridad.php';
+requerir_rol('profesional', 'iniciar_sesion.php');
+require_once __DIR__ . '/conexion.php';
 
 $id_profesional = $_SESSION['id_usuario'];
 
@@ -101,7 +95,7 @@ $resultado = $stmt->get_result();
         <p>
             Bienvenido,
             <?php
-                echo htmlspecialchars($_SESSION['nombre']);
+                echo e($_SESSION['nombre']);
             ?>.
             Consulta tus citas y agenda de atención.
         </p>

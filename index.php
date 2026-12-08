@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/seguridad.php';
 ?>
 
 <!DOCTYPE html>
@@ -34,6 +34,10 @@ session_start();
 
             <a href="cliente/">
                 Clientes
+            </a>
+
+            <a href="registro.php">
+                Crear cuenta
             </a>
 
             <a href="iniciar_sesion.php">

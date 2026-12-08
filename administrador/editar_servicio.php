@@ -1,140 +1,109 @@
 <?php
+require_once __DIR__ . '/../includes/seguridad.php';
+requerir_rol('administrador', '../iniciar_sesion.php');
+require_once __DIR__ . '/../conexion.php';
+require_once __DIR__ . '/../includes/validaciones_admin.php';
 
-session_start();
+$negocios = listar_negocios($conexion);
+$ids_negocio = array_column($negocios, 'id_negocio');
 
-if (!isset($_SESSION['id_usuario']) || $_SESSION['rol'] != "administrador") {
-    header("Location: ../iniciar_sesion.php");
-    exit();
-}
+$id_servicio = (int)($_POST['id_servicio'] ?? $_GET['id'] ?? 0);
 
-include("../conexion.php");
+$stmt = $conexion->prepare("SELECT * FROM servicios WHERE id_servicio = ?");
+$stmt->bind_param("i", $id_servicio);
+$stmt->execute();
+$servicio = $stmt->get_result()->fetch_assoc();
 
-
-// Obtener el servicio que se quiere editar
-if (isset($_GET['id'])) {
-
-    $id_servicio = $_GET['id'];
-
-    $sql = "SELECT * FROM servicios WHERE id_servicio = ?";
-
-    $stmt = $conexion->prepare($sql);
-    $stmt->bind_param("i", $id_servicio);
-    $stmt->execute();
-
-    $resultado = $stmt->get_result();
-
-    $servicio = $resultado->fetch_assoc();
-
-}
-
-
-// Actualizar servicio
-if (isset($_POST['actualizar'])) {
-
-    $id_servicio = $_POST['id_servicio'];
-    $nombre = trim($_POST['nombre']);
-    $descripcion = trim($_POST['descripcion']);
-    $duracion = $_POST['duracion'];
-
-    $sql = "UPDATE servicios
-            SET nombre_servicio = ?,
-                descripcion = ?,
-                duracion = ?
-            WHERE id_servicio = ?";
-
-    $stmt = $conexion->prepare($sql);
-
-    $stmt->bind_param(
-        "ssii",
-        $nombre,
-        $descripcion,
-        $duracion,
-        $id_servicio
-    );
-
-    $stmt->execute();
-
+if (!$servicio) {
+    flash('error', 'El servicio solicitado no existe.');
     header("Location: servicios.php");
     exit();
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    csrf_validar();
+    [$d, $errores] = validar_servicio($_POST, $ids_negocio);
+
+    if ($errores) {
+        foreach ($errores as $m) flash('error', $m);
+        // Se conservan los valores escritos para no obligar a repetirlos.
+        $servicio['nombre_servicio'] = $d['nombre'];
+        $servicio['descripcion']     = $d['descripcion'];
+        $servicio['duracion']        = $d['duracion'];
+        $servicio['precio']          = $d['precio'];
+        $servicio['id_negocio']      = $d['id_negocio'];
+    } else {
+        $stmt = $conexion->prepare(
+            "UPDATE servicios
+                SET id_negocio = ?, nombre_servicio = ?, descripcion = ?, duracion = ?, precio = ?
+              WHERE id_servicio = ?"
+        );
+        $stmt->bind_param("issidi", $d['id_negocio'], $d['nombre'], $d['descripcion'],
+                          $d['duracion'], $d['precio'], $id_servicio);
+        $stmt->execute();
+        flash('exito', 'Servicio actualizado correctamente.');
+        header("Location: servicios.php");
+        exit();
+    }
+}
 ?>
-
 <!DOCTYPE html>
-
 <html lang="es">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editar Servicio - FilaCeroCR</title>
-
+    <link rel="stylesheet" href="../css/estilos_generales.css">
 </head>
-
 <body>
+<?php include __DIR__ . '/../includes/nav_admin.php'; ?>
 
-    <h1>Editar Servicio</h1>
+<div class="contenedor">
+    <div class="encabezado-flex">
+        <div class="titulo-seccion"><h1>Editar Servicio</h1></div>
+        <a href="servicios.php" class="btn btn-outline">Cancelar y volver</a>
+    </div>
 
-    <form method="POST">
+    <?php flash_mostrar(); ?>
 
-        <input type="hidden"
-               name="id_servicio"
-               value="<?php echo $servicio['id_servicio']; ?>">
+    <div class="form-card">
+        <form method="POST">
+            <?php echo csrf_campo(); ?>
+            <input type="hidden" name="id_servicio" value="<?php echo (int)$servicio['id_servicio']; ?>">
 
+            <label>Nombre del servicio</label>
+            <input type="text" name="nombre" maxlength="100" value="<?php echo e($servicio['nombre_servicio']); ?>" required>
 
-        <label>Nombre del servicio:</label>
-        <br>
+            <label>Descripción</label>
+            <textarea name="descripcion" maxlength="500"><?php echo e($servicio['descripcion']); ?></textarea>
 
-        <input type="text"
-               name="nombre"
-               value="<?php echo htmlspecialchars($servicio['nombre_servicio']); ?>"
-               required>
+            <div class="form-grid">
+                <div>
+                    <label>Duración en minutos</label>
+                    <input type="number" name="duracion" min="1" max="600" value="<?php echo (int)$servicio['duracion']; ?>" required>
+                </div>
+                <div>
+                    <label>Precio (₡)</label>
+                    <input type="number" name="precio" min="0" step="0.01" value="<?php echo e($servicio['precio']); ?>">
+                </div>
+                <div>
+                    <label>Negocio</label>
+                    <select name="id_negocio">
+                        <option value="">Sin asignar</option>
+                        <?php foreach ($negocios as $n): ?>
+                            <option value="<?php echo (int)$n['id_negocio']; ?>"
+                                <?php echo ((int)$servicio['id_negocio'] === (int)$n['id_negocio']) ? 'selected' : ''; ?>>
+                                <?php echo e($n['nombre']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
 
-        <br><br>
-
-
-        <label>Descripción:</label>
-        <br>
-
-        <textarea name="descripcion"><?php
-            echo htmlspecialchars($servicio['descripcion']);
-        ?></textarea>
-
-        <br><br>
-
-
-        <label>Duración en minutos:</label>
-        <br>
-
-        <input type="number"
-               name="duracion"
-               value="<?php echo $servicio['duracion']; ?>"
-               min="1"
-               required>
-
-        <br><br>
-
-
-        <button type="submit"
-                name="actualizar">
-
-            Guardar Cambios
-
-        </button>
-
-    </form>
-
-
-    <br>
-
-    <a href="servicios.php">
-        Cancelar y volver
-    </a>
-
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </form>
+    </div>
+</div>
 </body>
-
 </html>

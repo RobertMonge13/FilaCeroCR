@@ -1,3 +1,7 @@
+<?php
+require_once __DIR__ . '/../includes/seguridad.php';
+requerir_rol('cliente', '../iniciar_sesion.php');
+?>
 <!DOCTYPE html>
 <html lang="es">
 
